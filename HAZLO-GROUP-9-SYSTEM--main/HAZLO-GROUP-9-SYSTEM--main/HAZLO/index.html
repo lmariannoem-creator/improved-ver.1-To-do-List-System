@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="icon" type="image/png" href="img/HAZLO LOGO.png">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HAZLO</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=VT323&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="scanlines"></div>
+    
+    <header class="topbar">
+        <div class="brand">
+            <img src="img/HAZLO LOGO.png" alt="HAZLO logo" class="logo-img">
+            <div>
+                <div class="brand-name">HAZLO</div>
+                <div class="brand-tag">Your To-do List Buddy</div>
+            </div>
+        </div>
+        <nav class="topnav">
+            <button class="nav-btn" onclick="newFile()">ADD TASK</button>
+            <button class="nav-btn" onclick="doneFile()">MARK TASK</button>
+            <button class="nav-btn" onclick="clearEditor()">DELETE TASK</button>
+            <button class="nav-btn" onclick="editFile()">EDIT TASK</button>
+            <button class="nav-btn" onclick="viewfile()">DISPLAY TASK</button>
+        </nav>
+    </header>
+
+    <main class="page-shell">
+        <section class="panel">
+            <div class="panel-head">
+                <div class="panel-title">Your Tasks</div>
+                <div class="panel-note">add your task here</div>
+            </div>
+
+            <div class="notifications" id="notifications"></div>
+
+            <div class="editor-container hidden">
+                <textarea id="editor" placeholder="your tasks will appear here..." readonly></textarea>
+            </div>
+            <div id="taskList" class="task-list hidden"></div>
+            <div id="addForm" class="form hidden" aria-labelledby="addTitle">
+                <h3 id="addTitle">Add Task</h3>
+                <label for="taskName">Task Name:</label><br>
+                <textarea id="taskName" placeholder="Enter task name"></textarea><br>
+                <label for="taskDesc">Description:</label><br>
+                <textarea id="taskDesc" placeholder="Enter description"></textarea><br>
+                <label for="taskDate">Due Date:</label><br>
+                <textarea id="taskDate" placeholder="enter due date"></textarea><br>
+                <button class="btn" onclick="submitAdd()">Submit</button>
+            </div>
+            <div id="markForm" class="form hidden" aria-labelledby="markTitle">
+                <h3 id="markTitle">Mark Task as Completed</h3>
+                <label for="markNumber">Task Number:</label><br>
+                <textarea id="markNumber" placeholder="Enter task number"></textarea><br>
+                <button class="btn" onclick="submitMark()">Submit</button>
+            </div>
+            <div id="deleteForm" class="form hidden" aria-labelledby="deleteTitle">
+                <h3 id="deleteTitle">Delete Task</h3>
+                <label for="deleteNumber">Task Number:</label><br>
+                <textarea id="deleteNumber" placeholder="Enter task number"></textarea><br>
+                <button class="btn" onclick="submitDelete()">Submit</button>
+            </div>
+            <div id="editForm" class="form hidden" aria-labelledby="editTitle">
+                <h3 id="editTitle">Edit Task</h3>
+                <label for="editNumber">Task Number:</label><br>
+                <textarea id="editNumber" placeholder="Enter task number"></textarea><br>
+                <label for="editName">New Name:</label><br>
+                <textarea id="editName" placeholder="Enter new name"></textarea><br>
+                <label for="editDesc">New Description:</label><br>
+                <textarea id="editDesc" placeholder="Enter new description"></textarea><br>
+                <label for="editDate">New Due Date:</label><br>
+                <textarea id="editDate" placeholder="enter new due date"></textarea><br>
+                <button class="btn" onclick="submitEdit()">Submit</button>
+            </div>
+            <div class="status-bar" id="statusBar">
+                "Never put off until tomorrow what you can be done today."
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // Define Task class
+        class Task {
+            constructor(name, description, dueDate) {
+                this.name = name;
+                this.description = description;
+                this.dueDate = dueDate;
+                this.completed = false;
+            }
+
+            getName() { return this.name; }
+            getDescription() { return this.description; }
+            getDueDate() { return this.dueDate; }
+            isCompleted() { return this.completed; }
+            setName(name) { this.name = name; }
+            setDescription(description) { this.description = description; }
+            setDueDate(dueDate) { this.dueDate = dueDate; }
+            markCompleted() { this.completed = true; }
+            displayTask() {
+                return this.name + " (" + (this.completed ? "Completed" : "Pending") + ") - Due: " + this.dueDate + "\n   Description: " + this.description;
+            }
+
+            isDue() {
+                if (this.completed) return false;
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const due = new Date(this.dueDate);
+                return due < today;
+            }
+
+            isDueSoon() {
+                if (this.completed) return false;
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const due = new Date(this.dueDate);
+                const diffTime = due - today;
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                return diffDays >= 0 && diffDays <= 3;
+            }
+        }
+
+        // Define ToDoList class
+        class ToDoList {
+            constructor() {
+                this.tasks = [];
+                this.loadTasks();
+            }
+
+            saveTasks() {
+                localStorage.setItem('hazloTasks', JSON.stringify(this.tasks));
+            }
+
+            loadTasks() {
+                const saved = localStorage.getItem('hazloTasks');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    this.tasks = parsed.map(t => {
+                        const task = new Task(t.name, t.description, t.dueDate);
+                        task.completed = t.completed;
+                        return task;
+                    });
+                }
+            }
+
+            addTask(name, description, dueDate) {
+                this.tasks.push(new Task(name, description, dueDate));
+                this.saveTasks();
+                alert("Task added successfully!");
+            }
+
+            deleteTask(taskNumber) {
+                if (this.tasks.length === 0) {
+                    alert("No tasks to delete!");
+                    return;
+                }
+                if (taskNumber >= 1 && taskNumber <= this.tasks.length) {
+                    this.tasks.splice(taskNumber - 1, 1);
+                    this.saveTasks();
+                    alert("Task deleted successfully!");
+                    this.displayTasks();
+                } else {
+                    alert("Invalid task number!");
+                }
+            }
+
+            displayTasks() {
+                const taskList = document.getElementById('taskList');
+                const container = document.querySelector('.task-list');
+                if (this.tasks.length === 0) {
+                    container.classList.add('hidden');
+                } else {
+                    container.classList.remove('hidden');
+                    taskList.innerHTML = '';
+                    for (let i = 0; i < this.tasks.length; ++i) {
+                        const taskDiv = document.createElement('div');
+                        taskDiv.className = 'task-item' + (this.tasks[i].isCompleted() ? ' completed' : '');
+                        
+                        const taskNumber = document.createElement('div');
+                        taskNumber.className = 'task-number';
+                        taskNumber.textContent = (i + 1) + '.';
+                        
+                        const taskName = document.createElement('div');
+                        taskName.className = 'task-name';
+                        taskName.textContent = this.tasks[i].getName();
+                        
+                        const taskDesc = document.createElement('div');
+                        taskDesc.className = 'task-desc';
+                        taskDesc.textContent = this.tasks[i].getDescription();
+                        
+                        const taskDue = document.createElement('div');
+                        taskDue.className = 'task-due';
+                        taskDue.textContent = 'Due: ' + this.tasks[i].getDueDate();
+                        
+                        const taskStatus = document.createElement('div');
+                        taskStatus.className = 'task-status ' + (this.tasks[i].isCompleted() ? 'completed' : 'pending');
+                        taskStatus.textContent = this.tasks[i].isCompleted() ? 'Completed' : 'Pending';
+                        
+                        taskDiv.appendChild(taskNumber);
+                        taskDiv.appendChild(taskName);
+                        taskDiv.appendChild(taskDesc);
+                        taskDiv.appendChild(taskDue);
+                        taskDiv.appendChild(taskStatus);
+                        
+                        taskList.appendChild(taskDiv);
+                    }
+                }
+            }
+
+            markTaskCompleted(taskNumber) {
+                if (this.tasks.length === 0) {
+                    alert("No tasks to mark as completed!");
+                    return;
+                }
+                if (taskNumber >= 1 && taskNumber <= this.tasks.length) {
+                    this.tasks[taskNumber - 1].markCompleted();
+                    this.saveTasks();
+                    alert("Task marked as completed!");
+                    this.displayTasks();
+                } else {
+                    alert("Invalid task number!");
+                }
+            }
+
+            editTask(taskNumber, name, description, dueDate) {
+                if (this.tasks.length === 0) {
+                    alert("No tasks to edit!");
+                    return;
+                }
+                if (taskNumber >= 1 && taskNumber <= this.tasks.length) {
+                    const task = this.tasks[taskNumber - 1];
+                    task.setName(name || task.getName());
+                    task.setDescription(description || task.getDescription());
+                    task.setDueDate(dueDate || task.getDueDate());
+                    this.saveTasks();
+                    alert("Task updated successfully!");
+                    this.displayTasks();
+                } else {
+                    alert("Invalid task number!");
+                }
+            }
+
+            getNotifications() {
+                const missed = this.tasks.filter(t => t.isDue());
+                const reminders = this.tasks.filter(t => t.isDueSoon() && !t.isDue());
+                return { missed, reminders };
+            }
+        }
+
+        const toDoList = new ToDoList();
+
+        function displayNotifications() {
+            const { missed, reminders } = toDoList.getNotifications();
+            const notifDiv = document.getElementById('notifications');
+            let html = '';
+            if (missed.length > 0) {
+                html += '<div class="notification missed"><strong>You have missed the following tasks:</strong><ul>';
+                missed.forEach(t => html += `<li>${t.getName()} - Due: ${t.getDueDate()}</li>`);
+                html += '</ul></div>';
+            }
+            if (reminders.length > 0) {
+                html += '<div class="notification reminder"><strong>Reminders for upcoming tasks:</strong><ul>';
+                reminders.forEach(t => html += `<li>${t.getName()} - Due: ${t.getDueDate()}</li>`);
+                html += '</ul></div>';
+            }
+            notifDiv.innerHTML = html;
+        }
+
+        function hideAllForms() {
+            const forms = document.querySelectorAll('.form');
+            forms.forEach(form => form.classList.add('hidden'));
+        }
+
+        function showForm(id) {
+            hideAllForms();
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function newFile() {
+            showForm('addForm');
+        }
+
+        function doneFile() {
+            showForm('markForm');
+        }
+
+        function clearEditor() {
+            showForm('deleteForm');
+        }
+
+        function viewfile() {
+            hideAllForms();
+            const container = document.querySelector('.task-list');
+            if (container.classList.contains('hidden')) {
+                toDoList.displayTasks();
+                displayNotifications();
+            } else {
+                container.classList.add('hidden');
+            }
+        }
+
+        function editFile() {
+            showForm('editForm');
+        }
+
+        function submitAdd() {
+            const name = document.getElementById('taskName').value.trim();
+            const desc = document.getElementById('taskDesc').value.trim();
+            const date = document.getElementById('taskDate').value.trim();
+            if (name && desc && date) {
+                toDoList.addTask(name, desc, date);
+                document.getElementById('taskName').value = '';
+                document.getElementById('taskDesc').value = '';
+                document.getElementById('taskDate').value = '';
+                hideAllForms();
+                displayNotifications();
+            } else {
+                alert("Please fill all fields!");
+            }
+        }
+
+        function submitMark() {
+            const num = parseInt(document.getElementById('markNumber').value.trim());
+            if (num) {
+                toDoList.markTaskCompleted(num);
+                document.getElementById('markNumber').value = '';
+                hideAllForms();
+                displayNotifications();
+            } else {
+                alert("Please enter a valid number!");
+            }
+        }
+
+        function submitDelete() {
+            const num = parseInt(document.getElementById('deleteNumber').value.trim());
+            if (num) {
+                toDoList.deleteTask(num);
+                document.getElementById('deleteNumber').value = '';
+                hideAllForms();
+                displayNotifications();
+            } else {
+                alert("Please enter a valid number!");
+            }
+        }
+
+        function submitEdit() {
+            const num = parseInt(document.getElementById('editNumber').value.trim());
+            const name = document.getElementById('editName').value.trim();
+            const desc = document.getElementById('editDesc').value.trim();
+            const date = document.getElementById('editDate').value.trim();
+            if (num) {
+                toDoList.editTask(num, name, desc, date);
+                document.getElementById('editNumber').value = '';
+                document.getElementById('editName').value = '';
+                document.getElementById('editDesc').value = '';
+                document.getElementById('editDate').value = '';
+                hideAllForms();
+                displayNotifications();
+            } else {
+                alert("Please enter a valid number!");
+            }
+        }
+
+        // Initially display tasks
+        viewfile();
+        displayNotifications();
+    </script>
+</body>
+</html>
